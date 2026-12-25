@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>D1 Baseball Transfer Evaluator</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootswatch@5.3.0/dist/darkly/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <style>
+        body { padding: 15px; background-color: #121212; color: #e0e0e0; padding-bottom: 30px; font-family: -apple-system, sans-serif; }
+        .card { margin-bottom: 15px; border-color: #444; background-color: #1e1e1e; border-radius: 8px; }
+        .section-header { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 1px; border-bottom: 1px solid #444; margin: 8px 0 15px 0; padding-bottom: 5px; font-weight: bold; color: #aaa; }
+        .slider-label { display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: bold; margin-bottom: 4px; }
+        .val-display { color: #0dcaf0; }
+        .result-box { background-color: #111; border-radius: 8px; padding: 20px 15px; text-align: center; border: 1px solid #333; display: flex; flex-direction: column; justify-content: center; }
+        .xwoba-text { font-size: 4.5rem; font-weight: 900; line-height: 1; margin: 10px 0; letter-spacing: -2px; }
+        .tier-badge { font-size: 1.1rem; font-weight: bold; padding: 8px 20px; border-radius: 50px; display: inline-block; margin-top: 5px; text-transform: uppercase; letter-spacing: 1px; color: #111; transition: background-color 0.3s; }
+        .metric-box { border-right: 1px solid #333; }
+        .metric-box:last-child { border-right: none; }
+        .log-box { height: 220px; overflow-y: auto; background-color: #000; border-radius: 6px; padding: 10px; font-family: monospace; font-size: 0.8rem; scrollbar-width: thin; border: 1px solid #333; }
+        .log-entry { border-bottom: 1px solid #222; padding: 7px 0; color: #ccc; }
+        .log-entry:last-child { border-bottom: none; }
+        input[type=range] { margin-bottom: 15px; }
+        .progress-bar-custom { transition: width 0.4s ease-in-out; }
+
+        /* Player Strip */
+        .player-strip { background: #0d1117; border-bottom: 1px solid #333; padding: 10px 16px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: 46px; }
+        .ps-name { font-size: 1rem; font-weight: 800; color: #fff; }
+        .ps-school { font-size: 0.8rem; color: #0dcaf0; font-weight: 600; }
+        .ps-pill { font-size: 0.72rem; border-radius: 4px; padding: 2px 8px; font-weight: 700; }
+        .ps-year { background: #1e3a5f; color: #90caf9; }
+        .ps-conf { background: #4a148c; color: #f48fb1; }
+        .ps-lvl-D2 { background: #1a3a1a; color: #81c784; }
+        .ps-lvl-D3 { background: #3a2a00; color: #ffcc80; }
+        .ps-lvl-JUCO { background: #3a001a; color: #f48fb1; }
+        .ps-empty { color: #555; font-size: 0.8rem; font-style: italic; }
+
+        /* Readiness */
+        .readiness-panel { border-top: 1px solid #333; padding: 14px 18px 12px; background: linear-gradient(180deg, #161b22 0%, #111 100%); }
+        .readiness-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1.5px; font-weight: 700; color: #888; margin-bottom: 8px; }
+        .readiness-row { display: flex; align-items: center; gap: 14px; }
+        .readiness-score-num { font-size: 2.6rem; font-weight: 900; line-height: 1; min-width: 62px; text-align: right; transition: color 0.3s; }
+        .readiness-grade { font-size: 1.6rem; font-weight: 900; border-radius: 6px; padding: 2px 11px; transition: background-color 0.3s, color 0.3s; line-height: 1.5; }
+        .readiness-bars { flex: 1; display: flex; flex-direction: column; gap: 5px; }
+        .r-bar-row { display: flex; align-items: center; gap: 7px; font-size: 0.7rem; color: #777; }
+        .r-bar-label { width: 68px; text-align: right; flex-shrink: 0; }
+        .r-bar-track { flex: 1; height: 6px; background: #2a2a2a; border-radius: 4px; overflow: hidden; }
+        .r-bar-fill { height: 100%; border-radius: 4px; transition: width 0.4s ease-in-out; }
+        .r-bar-val { width: 28px; flex-shrink: 0; color: #999; }
+        .readiness-desc { font-size: 0.72rem; color: #888; margin-top: 7px; font-style: italic; min-height: 16px; }
+
+        /* Lookup Modal */
+        .lookup-table { font-size: 0.78rem; }
+        .lookup-table th { font-size: 0.7rem; color: #aaa; font-weight: 600; border-color: #333 !important; white-space: nowrap; }
+        .lookup-table td { border-color: #333 !important; vertical-align: middle; }
+        .lookup-row { cursor: pointer; transition: background 0.15s; }
+        .lookup-row:hover { background: #1a2a3a !important; }
+        .lookup-row.selected-row { background: #0d2a40 !important; }
+        .lvl-badge-D2   { background:#1a3a1a; color:#81c784; font-size:0.65rem; padding:1px 6px; border-radius:3px; font-weight:700; }
+        .lvl-badge-D3   { background:#3a2a00; color:#ffcc80; font-size:0.65rem; padding:1px 6px; border-radius:3px; font-weight:700; }
+        .lvl-badge-JUCO { background:#3a001a; color:#f48fb1; font-size:0.65rem; padding:1px 6px; border-radius:3px; font-weight:700; }
+        .yr-badge { background:#1e3a5f; color:#90caf9; font-size:0.65rem; padding:1px 6px; border-radius:3px; font-weight:700; }
+        #lookup_table_body tr td:first-child { font-weight: 700; color: #eee; }
+        .stat-cell { color: #bbb; }
+        .modal-dialog-wide { max-width: 960px; }
+        #lookup_search { background: #0d0d0d; border-color: #444; color: #eee; }
+        #lookup_search:focus { border-color: #0dcaf0; box-shadow: 0 0 0 0.2rem rgba(13,202,240,0.15); background: #0d0d0d; color: #eee; }
+        .filter-btn.active { background: #0dcaf0 !important; color: #000 !important; border-color: #0dcaf0 !important; }
+    </style>
+</head>
+<body>
+<div class="container-fluid" style="max-width:1500px;">
+    <div class="d-flex justify-content-between align-items-center mb-4 mt-2 border-bottom border-secondary pb-3">
+        <h3 class="fw-bold text-light m-0">⚾ D1 Transfer Engine <span class="fs-5 text-success">(Random Forest v2)</span></h3>
+        <span class="badge bg-secondary fs-6">Offline Mode Active</span>
+    </div>
+
+    <div class="modal fade" id="dataModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content bg-dark text-white border-secondary">
+                <div class="modal-header border-secondary bg-secondary bg-opacity-25">
+                    <h5 class="modal-title fw-bold text-light">💾 League Context Manager</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <p class="text-muted small mb-4">Upload a CSV to recalculate median baselines for a specific league or conference. The engine will update the translation competition multiplier dynamically.</p>
+                    <h6 class="text-info fw-bold border-bottom border-secondary pb-2">📥 Import Conference / Level Data</h6>
+                    <div class="mb-3">
+                        <select id="import_level_target" class="form-select bg-dark text-white border-secondary mb-2">
+                            <option value="D2">Division II Average</option>
+                            <option value="D3">Division III Average</option>
+                            <option value="JUCO">NJCAA Average</option>
+                        </select>
+                    </div>
+                    <label class="btn btn-outline-info text-start fw-bold w-100" style="cursor:pointer;">
+                        📂 Upload Context CSV
+                        <input type="file" accept=".csv" class="d-none" id="csv_import_file">
+                    </label>
+                    <div id="import_status" class="mt-3 small fw-bold text-success d-none"></div>
+                    <h6 class="text-warning fw-bold border-bottom border-secondary pb-2 mt-4">📤 Export Configuration</h6>
+                    <button class="btn btn-outline-warning w-100 fw-bold" onclick="exportBaselinesJSON()">💾 Download Engine Baselines (JSON)</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="lookupModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-wide modal-dialog-scrollable">
+            <div class="modal-content bg-dark text-white border-secondary">
+                <div class="modal-header border-secondary" style="background:#0d1117;">
+                    <h5 class="modal-title fw-bold text-info">🔍 Scouting Database (Top 150)</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-3">
+                    <div class="d-flex gap-2 mb-3 flex-wrap">
+                        <input type="text" id="lookup_search" class="form-control form-control-sm" placeholder="Search name, school, or conference..." oninput="filterLookupTable()" style="max-width:280px;">
+                        <div class="btn-group btn-group-sm" role="group">
+                            <button class="btn btn-outline-secondary filter-btn active" onclick="setLookupFilter('ALL',this)">All</button>
+                            <button class="btn btn-outline-success filter-btn" onclick="setLookupFilter('D2',this)">D2</button>
+                            <button class="btn btn-outline-warning filter-btn" onclick="setLookupFilter('D3',this)">D3</button>
+                            <button class="btn btn-outline-danger filter-btn" onclick="setLookupFilter('JUCO',this)">JUCO</button>
+                        </div>
+                        <span id="lookup_count" class="text-muted small align-self-center"></span>
+                    </div>
+                    <div style="overflow-x:auto;">
+                        <table class="table table-dark table-hover lookup-table mb-0">
+                            <thead style="position:sticky;top:0;background:#111;z-index:1;">
+                                <tr>
+                                    <th>Player</th>
+                                    <th>School</th>
+                                    <th>Conf</th>
+                                    <th>Yr</th>
+                                    <th>Lvl</th>
+                                    <th>BB%</th>
+                                    <th>K%</th>
+                                    <th>OBP</th>
+                                    <th>SLG</th>
+                                    <th>ISO</th>
+                                    <th>BABIP</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody id="lookup_table_body"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="modal-footer border-secondary" style="background:#0d1117;">
+                    <small class="text-muted me-auto">Click a row to populate the evaluation engine.</small>
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-lg-3 col-md-5">
+            <div class="card p-3 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <div class="section-header text-white border-0 m-0">Transfer Profile Settings</div>
+                    <div class="d-flex gap-1">
+                        <button class="btn btn-sm btn-outline-info" data-bs-toggle="modal" data-bs-target="#lookupModal" onclick="renderLookupTable()">🔍 Lookup</button>
+                    </div>
+                </div>
+
+                <div class="mb-3 border-bottom border-secondary pb-3">
+                    <div class="row g-1 mb-1">
+                        <div class="col-7">
+                            <input type="text" id="player_name" class="form-control form-control-sm bg-dark text-white border-secondary" placeholder="Player Name">
+                        </div>
+                        <div class="col-5">
+                            <select id="player_year" class="form-select form-select-sm bg-dark text-white border-secondary">
+                                <option value="">Year --</option>
+                                <option value="Fr">Freshman</option>
+                                <option value="So">Sophomore</option>
+                                <option value="Jr">Junior</option>
+                                <option value="Sr">Senior</option>
+                                <option value="Gr">Grad Transfer</option>
+                            </select>
+                        </div>
+                    </div>
+                    <input type="text" id="player_school" class="form-control form-control-sm bg-dark text-white border-secondary mb-1" placeholder="🏫 School / Program">
+                    <input type="text" id="player_conf" class="form-control form-control-sm bg-dark text-white border-secondary" placeholder="🏆 Conference (e.g. RMAC)">
+                </div>
+
+                <div class="mb-3">
+                    <div class="slider-label text-muted">Origin Division</div>
+                    <select id="level" class="form-select form-select-sm bg-dark text-white border-secondary mt-1">
+                        <option value="D2">Division II</option>
+                        <option value="D3">Division III</option>
+                        <option value="JUCO">JUCO (NJCAA)</option>
+                    </select>
+                </div>
+
+                <div>
+                    <div class="slider-label">GS / GP Ratio <span id="gs_gp_val" class="val-display">0.90</span></div>
+                    <input type="range" class="form-range" id="gs_gp" min="0" max="1" step="0.05" value="0.90">
+                </div>
+                <div>
+                    <div class="slider-label">Walk % (BB%) <span id="bb_pct_val" class="val-display">10.3%</span></div>
+                    <input type="range" class="form-range" id="bb_pct" min="0" max="30" step="0.1" value="10.3">
+                </div>
+                <div>
+                    <div class="slider-label text-danger">Strikeout % (K%) <span id="k_pct_val" class="val-display text-danger">20.0%</span></div>
+                    <input type="range" class="form-range" id="k_pct" min="0" max="50" step="0.1" value="20.0">
+                </div>
+                <div>
+                    <div class="slider-label">On-Base Pct (OBP) <span id="obp_val" class="val-display">.371</span></div>
+                    <input type="range" class="form-range" id="obp" min="0.150" max="0.750" step="0.001" value="0.371">
+                </div>
+                <div>
+                    <div class="slider-label">Slugging (SLG) <span id="slg_val" class="val-display">.368</span></div>
+                    <input type="range" class="form-range" id="slg" min="0.200" max="1.300" step="0.001" value="0.368">
+                </div>
+                <div>
+                    <div class="slider-label">ISO (Power) <span id="iso_val" class="val-display">.095</span></div>
+                    <input type="range" class="form-range" id="iso" min="0.000" max="0.800" step="0.001" value="0.095">
+                </div>
+                <div>
+                    <div class="slider-label text-warning">BABIP (Hit Luck) <span id="babip_val" class="val-display text-warning">.328</span></div>
+                    <input type="range" class="form-range" id="babip" min="0.150" max="0.650" step="0.001" value="0.328">
+                </div>
+
+                <button class="btn btn-outline-info w-100 fw-bold mt-2 py-2" onclick="logCurrentScout()">💾 Log Evaluation to Tracker</button>
+            </div>
+        </div>
+
+        <div class="col-lg-6 col-md-7">
+            <div class="card p-0 h-100 overflow-hidden border-info border-2">
+                <div class="player-strip" id="player_strip">
+                    <span class="ps-empty">No player loaded — adjust sliders or use 🔍 Lookup</span>
+                </div>
+
+                <div class="result-box border-0" style="border-bottom:1px solid #333 !important; border-radius:0; background:radial-gradient(circle at center,#1a2a3a 0%,#111 100%);">
+                    <h6 class="text-info fw-bold text-uppercase m-0" style="letter-spacing:1px; font-size:0.75rem;">Projected D1 xwOBA (Random Forest)</h6>
+                    <div class="xwoba-text" id="out_xwoba" style="color:white; text-shadow:0 0 20px rgba(13,202,240,0.5);">.000</div>
+                    <div><span class="tier-badge shadow" id="out_tier" style="background-color:#333;">Calculating...</span></div>
+                </div>
+
+                <div class="bg-black border-bottom border-secondary p-2 text-center" style="font-size: 0.8rem;">
+                    <span class="text-muted fw-bold me-2">LEAGUE CONTEXT:</span>
+                    <span id="league_context_text" class="text-warning fw-bold">Average Competition</span> 
+                    <span class="text-muted mx-2">|</span>
+                    <span class="text-muted">Translation Multiplier: </span><span id="comp_mult" class="text-light fw-bold font-monospace">1.00x</span>
+                </div>
+
+                <div class="row text-center m-0 align-items-center bg-dark" style="border-bottom:1px solid #333;">
+                    <div class="col-6 metric-box p-3">
+                        <h6 class="text-danger text-uppercase mb-2 small fw-bold">Projected D1 K%</h6>
+                        <h2 class="fw-bold m-0" id="out_k">0.0%</h2>
+                        <small class="text-muted" id="k_delta">+0.0% vs Current</small>
+                    </div>
+                    <div class="col-6 p-3">
+                        <h6 class="text-info text-uppercase mb-2 small fw-bold">Projected D1 BB%</h6>
+                        <h2 class="fw-bold m-0" id="out_bb">0.0%</h2>
+                        <small class="text-muted" id="bb_delta">-0.0% vs Current</small>
+                    </div>
+                </div>
+
+                <div class="readiness-panel flex-grow-1 d-flex flex-column justify-content-center">
+                    <div class="readiness-label">D1 Readiness Score</div>
+                    <div class="readiness-row">
+                        <div class="readiness-score-num" id="rs_number" style="color:#0dcaf0;">--</div>
+                        <div class="readiness-grade" id="rs_grade" style="background:#333;color:#aaa;">--</div>
+                        <div class="readiness-bars">
+                            <div class="r-bar-row">
+                                <span class="r-bar-label">Production</span>
+                                <div class="r-bar-track"><div class="r-bar-fill" id="rs_bar_prod" style="width:0%;background:#0dcaf0;"></div></div>
+                                <span class="r-bar-val" id="rs_val_prod">0</span>
+                            </div>
+                            <div class="r-bar-row">
+                                <span class="r-bar-label">Discipline</span>
+                                <div class="r-bar-track"><div class="r-bar-fill" id="rs_bar_disc" style="width:0%;background:#20c997;"></div></div>
+                                <span class="r-bar-val" id="rs_val_disc">0</span>
+                            </div>
+                            <div class="r-bar-row">
+                                <span class="r-bar-label">Durability</span>
+                                <div class="r-bar-track"><div class="r-bar-fill" id="rs_bar_dur" style="width:0%;background:#6f42c1;"></div></div>
+                                <span class="r-bar-val" id="rs_val_dur">0</span>
+                            </div>
+                            <div class="r-bar-row">
+                                <span class="r-bar-label">Sustainability</span>
+                                <div class="r-bar-track"><div class="r-bar-fill" id="rs_bar_sust" style="width:0%;background:#fd7e14;"></div></div>
+                                <span class="r-bar-val" id="rs_val_sust">0</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="readiness-desc" id="rs_desc"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-3 col-md-12">
+            <div class="card p-3 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <div class="section-header text-white border-0 m-0">Analytics Pipeline</div>
+                    <button class="btn btn-sm btn-outline-light py-0" data-bs-toggle="modal" data-bs-target="#dataModal">⚙️ DB</button>
+                </div>
+
+                <div class="accordion accordion-flush mb-3" id="rfAccordion">
+                    <div class="accordion-item" style="background:transparent;border:1px solid #333;border-radius:6px;overflow:hidden;">
+                        <h2 class="accordion-header">
+                            <button class="accordion-button collapsed py-2 px-3 fw-bold" type="button" data-bs-toggle="collapse" data-bs-target="#rfCollapse"
+                                style="background:#1a1a2e;color:#0dcaf0;font-size:0.78rem;letter-spacing:0.5px;box-shadow:none;">
+                                🌲 Random Forest Details
+                            </button>
+                        </h2>
+                        <div id="rfCollapse" class="accordion-collapse collapse">
+                            <div class="accordion-body p-3" style="background:#0d0d1a;font-size:0.74rem;line-height:1.55;color:#bbb;">
+                                <p class="mb-2"><strong class="text-info">What is a Random Forest?</strong><br>An ensemble of 50 decision trees evaluating 7 distinct thresholds simultaneously to output a composite multiplier. It simulates how front offices penalize specific flaws rather than just looking at averages.</p>
+                                <div class="border-top border-secondary pt-2 mb-2">
+                                    <strong class="text-warning">Step 1 — Linear Translation</strong><br>
+                                    <code class="d-block mt-1 mb-1 p-1" style="background:#111;border-radius:4px;color:#0dcaf0;font-size:0.72rem;">base_woba = (OBP×0.45)+(SLG×0.55)<br>linear_proj = base_woba − conf_tax</code>
+                                    The tax is the player's specific League Average wOBA compared to the D1 standard (.320).
+                                </div>
+                                <div class="border-top border-secondary pt-2 mb-2">
+                                    <strong class="text-warning">Step 2 — Forest Thresholds</strong><br>Each tree randomly selects 3 stats (Feature Bagging) and checks thresholds (e.g. K% < 25%). Passing earns a <strong>Synergy Boost</strong> (+), failing applies a <strong>Bust Penalty</strong> (-).
+                                </div>
+                                <div class="border-top border-secondary pt-2 mb-2">
+                                    <strong class="text-warning">Step 3 — Final Projection</strong><br>
+                                    <code class="d-block mt-1 mb-1 p-1" style="background:#111;border-radius:4px;color:#0dcaf0;font-size:0.72rem;">xwOBA = linear_proj × forest_multiplier</code>
+                                </div>
+                                <div class="border-top border-secondary pt-2 mb-2">
+                                    <strong class="text-warning">Step 4 — Readiness Score</strong><br>
+                                    0–100 composite index based on: Production (50%), Discipline (25%), Durability (10%), Sustainability (15%).
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between small text-muted fw-bold mb-1">
+                        <span>Risk Factors</span><span>Synergy / Power</span>
+                    </div>
+                    <div class="progress" style="height:12px;border-radius:6px;background-color:#333;overflow:visible;">
+                        <div id="risk_bar" class="progress-bar bg-danger progress-bar-custom" style="width:50%;"></div>
+                        <div id="power_bar" class="progress-bar bg-info progress-bar-custom" style="width:50%;"></div>
+                    </div>
+                </div>
+
+                <div class="section-header text-muted mt-2 mb-2">Evaluation History</div>
+                <div class="log-box flex-grow-1" id="eval_log">
+                    <div class="text-muted text-center mt-4" style="font-size:0.78rem;">No players logged. Use 🔍 Lookup or adjust sliders, then click Log.</div>
+                </div>
+                <div class="d-flex gap-2 mt-2">
+                    <button class="btn btn-sm btn-outline-success w-100" onclick="exportLogCSV()">📥 Export CSV</button>
+                    <button class="btn btn-sm btn-outline-danger w-100" onclick="clearLog()">Clear</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// ── RANDOM FOREST ENGINE ──
+class WobAForest {
+    constructor(n=50){ this.n=n; this.forest=[]; this.initForest(); }
+    initForest(){
+        for(let i=0;i<this.n;i++){
+            let fs=[0,1,2,3,4,5,6].sort(()=>0.5-Math.random()).slice(0,3);
+            let nodes=fs.map(f=>{
+                let t=[0.70,0.12,0.25,0.400,0.500,0.150,0.350][f];
+                return{feature:f,threshold:t*(0.9+Math.random()*0.2),passMultiplier:1+(Math.random()*0.05),failMultiplier:1-(Math.random()*0.08)};
+            });
+            this.forest.push({nodes,baseWeight:Math.random()*0.5+0.7});
+        }
+    }
+    predict(gs,bb,k,obp,slg,iso,babip,base){
+        let stats=[gs,bb,k,obp,slg,iso,babip];
+        let mults=this.forest.map(tree=>{
+            let m=1.0;
+            tree.nodes.forEach(n=>{
+                let v=stats[n.feature];
+                let ok=(n.feature===2||n.feature===6)?v<n.threshold:v>=n.threshold;
+                m*=ok?n.passMultiplier:n.failMultiplier;
+            });
+            return m*tree.baseWeight;
+        });
+        let fm=mults.reduce((a,b)=>a+b,0)/this.n;
+        return base*Math.max(0.70,Math.min(1.15,fm));
+    }
+}
+const rfEngine=new WobAForest(50);
+
+// ── PLAYER DATABASE (Top 150 Players) ──
+const PLAYER_DB = [
+	{ name:"Jack Singer ⚾RHP", school:"El Camino College", conf:"South Coast", year:"Fr", lvl:"JUCO", gs_gp:1.0, bb_pct:0.0, k_pct:0.0, obp:0.000, slg:0.000, iso:0.000, babip:0.000 },
+	{ name:"Connor Meidroth", school:"El Camino College", conf:"South Coast", year:"So", lvl:"JUCO", gs_gp:1.0, bb_pct:16.7, k_pct:10.0, obp:0.489, slg:0.607, iso:0.243, babip:0.383 },
+	{ name:"Connor Meidroth", school:"Univ. of San Diego", conf:"WCC", year:"Jr", lvl:"D2", gs_gp:0.85, bb_pct:13.6, k_pct:20.0, obp:0.358, slg:0.385, iso:0.116, babip:0.342 },
+    { name:"Haydn McGeary", school:"Colorado Mesa", conf:"RMAC", year:"Jr", lvl:"D2", gs_gp:1.0, bb_pct:15.0, k_pct:14.0, obp:0.601, slg:1.061, iso:0.579, babip:0.479 },
+    { name:"Juan Guardado", school:"Benedict", conf:"SIAC", year:"Jr", lvl:"D2", gs_gp:0.97, bb_pct:26.6, k_pct:10.9, obp:0.651, slg:0.902, iso:0.491, babip:0.403 },
+    { name:"Cameron Cartwright", school:"Colorado Mesa", conf:"RMAC", year:"Jr", lvl:"D2", gs_gp:0.78, bb_pct:15.6, k_pct:8.5, obp:0.558, slg:0.968, iso:0.5, babip:0.427 },
+    { name:"Haydn McGeary", school:"Colorado Mesa", conf:"RMAC", year:"So", lvl:"D2", gs_gp:1.0, bb_pct:9.0, k_pct:9.4, obp:0.547, slg:0.973, iso:0.492, babip:0.472 },
+    { name:"Adam Paniagua", school:"Regis (CO)", conf:"RMAC", year:"Sr", lvl:"D2", gs_gp:1.0, bb_pct:12.6, k_pct:6.7, obp:0.547, slg:0.97, iso:0.522, babip:0.391 },
+    { name:"Darrien McDowell", school:"West Florida", conf:"Gulf South", year:"Jr", lvl:"D2", gs_gp:1.0, bb_pct:17.7, k_pct:11.4, obp:0.595, slg:0.902, iso:0.46, babip:0.439 },
+    { name:"Adam Paniagua", school:"Regis (CO)", conf:"RMAC", year:"Jr", lvl:"D2", gs_gp:1.0, bb_pct:14.9, k_pct:13.7, obp:0.571, slg:0.924, iso:0.496, babip:0.433 },
+    { name:"DJ Van Atten", school:"Southern Nazarene", conf:"GAC", year:"So", lvl:"D2", gs_gp:1.0, bb_pct:14.0, k_pct:11.8, obp:0.566, slg:0.923, iso:0.454, babip:0.474 },
+    { name:"Kolby Felix", school:"Colorado Mesa", conf:"RMAC", year:"So", lvl:"D2", gs_gp:0.91, bb_pct:13.9, k_pct:19.2, obp:0.536, slg:0.931, iso:0.517, babip:0.446 },
+    { name:"Brevin McCool", school:"Lubbock Christian", conf:"Lone Star", year:"Sr", lvl:"D2", gs_gp:1.0, bb_pct:16.4, k_pct:5.2, obp:0.526, slg:0.936, iso:0.53, babip:0.324 },
+    { name:"Connor McCord", school:"Western Ore.", conf:"GNAC", year:"Sr", lvl:"D2", gs_gp:1.0, bb_pct:17.7, k_pct:8.1, obp:0.548, slg:0.912, iso:0.495, babip:0.37 },
+    { name:"Zion Pettigrew", school:"Ill. Springfield", conf:"GLVC", year:"Jr", lvl:"D2", gs_gp:1.0, bb_pct:13.6, k_pct:15.3, obp:0.514, slg:0.94, iso:0.5, babip:0.454 },
+    { name:"Oscar Serratos", school:"Biola", conf:"PacWest", year:"Sr", lvl:"D2", gs_gp:1.0, bb_pct:16.5, k_pct:14.9, obp:0.57, slg:0.872, iso:0.477, babip:0.404 },
+    { name:"Tyree Bradley", school:"Bloomfield", conf:"CACC", year:"Sr", lvl:"D2", gs_gp:1.0, bb_pct:19.1, k_pct:16.9, obp:0.556, slg:0.885, iso:0.485, babip:0.417 },
+    { name:"Carson Boles", school:"Lincoln Memorial", conf:"SAC", year:"Jr", lvl:"D2", gs_gp:1.0, bb_pct:16.8, k_pct:7.6, obp:0.576, slg:0.863, iso:0.388, babip:0.465 },
+    { name:"Zion Pettigrew", school:"Ill. Springfield", conf:"GLVC", year:"Sr", lvl:"D2", gs_gp:1.0, bb_pct:18.8, k_pct:17.0, obp:0.542, slg:0.897, iso:0.478, babip:0.443 },
+    { name:"Sam Riola", school:"St. Cloud St.", conf:"NSIC", year:"Jr", lvl:"D2", gs_gp:1.0, bb_pct:15.2, k_pct:11.3, obp:0.541, slg:0.89, iso:0.462, babip:0.412 },
+    { name:"Dan Pruitt", school:"Okla. Baptist", conf:"GAC", year:"Jr", lvl:"D2", gs_gp:1.0, bb_pct:17.3, k_pct:28.3, obp:0.519, slg:0.909, iso:0.519, babip:0.51 },
+    { name:"Trent McCown", school:"Texas-Dallas", conf:"Lone Star", year:"Jr", lvl:"D2", gs_gp:1.0, bb_pct:21.7, k_pct:14.3, obp:0.589, slg:0.836, iso:0.418, babip:0.447 },
+    { name:"Jesse Velders", school:"MSU Denver", conf:"RMAC", year:"Jr", lvl:"D2", gs_gp:0.89, bb_pct:11.3, k_pct:6.7, obp:0.564, slg:0.86, iso:0.4, babip:0.45 },
+    { name:"John Michael Faile", school:"North Greenville", conf:"Conference Carolinas", year:"So", lvl:"D2", gs_gp:1.0, bb_pct:13.4, k_pct:15.7, obp:0.521, slg:0.899, iso:0.461, babip:0.44 },
+    { name:"Jakob Christian", school:"Point Loma", conf:"PacWest", year:"So", lvl:"D2", gs_gp:1.0, bb_pct:9.7, k_pct:19.3, obp:0.517, slg:0.901, iso:0.492, babip:0.42 },
+    { name:"Mackenzie Wainwright", school:"Salem (WV)", conf:"DII Independent", year:"Fr", lvl:"D2", gs_gp:1.0, bb_pct:16.9, k_pct:8.7, obp:0.544, slg:0.871, iso:0.422, babip:0.41 },
+    { name:"Kyle West", school:"Charleston (WV)", conf:"MEC", year:"So", lvl:"D2", gs_gp:1.0, bb_pct:18.7, k_pct:16.7, obp:0.53, slg:0.881, iso:0.485, babip:0.42 },
+    { name:"Jacob Houtz", school:"Mansfield", conf:"PSAC", year:"Sr", lvl:"D2", gs_gp:1.0, bb_pct:11.4, k_pct:13.7, obp:0.554, slg:0.856, iso:0.417, babip:0.465 },
+    { name:"Kysen Howard", school:"CSU Pueblo", conf:"RMAC", year:"Sr", lvl:"D2", gs_gp:1.0, bb_pct:7.4, k_pct:21.5, obp:0.537, slg:0.871, iso:0.406, babip:0.565 },
+    { name:"Michael Hallquist", school:"Minn.-Crookston", conf:"NSIC", year:"Jr", lvl:"D2", gs_gp:1.0, bb_pct:16.1, k_pct:22.0, obp:0.524, slg:0.883, iso:0.477, babip:0.472 },
+    { name:"Andrew Czech", school:"Walsh", conf:"G-MAC", year:"Sr", lvl:"D2", gs_gp:1.0, bb_pct:26.2, k_pct:8.7, obp:0.574, slg:0.832, iso:0.458, babip:0.327 },
+    { name:"Jake Williams", school:"MSU Denver", conf:"RMAC", year:"Jr", lvl:"D2", gs_gp:0.95, bb_pct:9.3, k_pct:17.9, obp:0.519, slg:0.885, iso:0.516, babip:0.372 },
+    { name:"Matthew Turner", school:"Colorado Mesa", conf:"RMAC", year:"Jr", lvl:"D2", gs_gp:0.95, bb_pct:14.5, k_pct:19.6, obp:0.492, slg:0.911, iso:0.521, babip:0.378 },
+    { name:"Josh Surowiec", school:"Mercyhurst", conf:"PSAC", year:"Sr", lvl:"D2", gs_gp:1.0, bb_pct:18.6, k_pct:10.0, obp:0.567, slg:0.829, iso:0.399, babip:0.421 },
+    { name:"Hayden Jatczak", school:"Saginaw Valley", conf:"GLIAC", year:"Sr", lvl:"D2", gs_gp:1.0, bb_pct:14.6, k_pct:8.8, obp:0.568, slg:0.827, iso:0.359, babip:0.477 },
+    { name:"Tucker Greer", school:"Young Harris", conf:"Peach Belt", year:"Sr", lvl:"D2", gs_gp:1.0, bb_pct:10.2, k_pct:15.1, obp:0.493, slg:0.901, iso:0.488, babip:0.411 },
+    { name:"Tavis Brunson", school:"Caldwell", conf:"CACC", year:"Sr", lvl:"D2", gs_gp:1.0, bb_pct:4.7, k_pct:16.5, obp:0.48, slg:0.914, iso:0.483, babip:0.471 },
+    { name:"EJ Taylor", school:"Southern Nazarene", conf:"GAC", year:"Sr", lvl:"D2", gs_gp:1.0, bb_pct:14.1, k_pct:9.9, obp:0.54, slg:0.846, iso:0.408, babip:0.43 },
+    { name:"Joseph Esparza", school:"Kentucky St.", conf:"SIAC", year:"nan", lvl:"D2", gs_gp:0.91, bb_pct:13.9, k_pct:10.0, obp:0.522, slg:0.862, iso:0.434, babip:0.406 },
+    { name:"Grant French", school:"Northwestern Okla.", conf:"GAC", year:"Jr", lvl:"D2", gs_gp:0.73, bb_pct:20.8, k_pct:20.8, obp:0.525, slg:0.857, iso:0.468, babip:0.426 },
+    { name:"Micah Morgan", school:"Spring Hill", conf:"SIAC", year:"So", lvl:"D2", gs_gp:1.0, bb_pct:18.6, k_pct:11.1, obp:0.561, slg:0.819, iso:0.373, babip:0.458 },
+    { name:"Joey Rezek", school:"UNC Pembroke", conf:"Conference Carolinas", year:"Sr", lvl:"D2", gs_gp:0.93, bb_pct:14.0, k_pct:14.5, obp:0.521, slg:0.853, iso:0.431, babip:0.43 },
+    { name:"Jake Anderson", school:"UCCS", conf:"RMAC", year:"Sr", lvl:"D2", gs_gp:1.0, bb_pct:15.4, k_pct:11.3, obp:0.513, slg:0.86, iso:0.433, babip:0.416 },
+    { name:"Nick Cerelli", school:"USciences", conf:"CACC", year:"Sr", lvl:"D2", gs_gp:0.96, bb_pct:11.0, k_pct:15.0, obp:0.51, slg:0.863, iso:0.438, babip:0.433 },
+    { name:"Andrew Graham", school:"MSU Denver", conf:"RMAC", year:"Jr", lvl:"D2", gs_gp:1.0, bb_pct:11.5, k_pct:17.2, obp:0.537, slg:0.832, iso:0.386, babip:0.507 },
+    { name:"Jake Entrekin", school:"Point Loma", conf:"PacWest", year:"Sr", lvl:"D2", gs_gp:1.0, bb_pct:16.0, k_pct:9.2, obp:0.542, slg:0.825, iso:0.423, babip:0.356 },
+    { name:"Caleb Farmer", school:"Colorado Mesa", conf:"RMAC", year:"Sr", lvl:"D2", gs_gp:0.98, bb_pct:12.7, k_pct:15.5, obp:0.496, slg:0.868, iso:0.45, babip:0.424 },
+    { name:"Mackenzie Wainwright", school:"Lenoir-Rhyne", conf:"SAC", year:"So", lvl:"D2", gs_gp:1.0, bb_pct:12.0, k_pct:10.1, obp:0.518, slg:0.845, iso:0.408, babip:0.436 },
+    { name:"Mike Huber", school:"West Virginia St.", conf:"MEC", year:"Jr", lvl:"D2", gs_gp:1.0, bb_pct:20.1, k_pct:12.6, obp:0.533, slg:0.83, iso:0.43, babip:0.397 },
+    { name:"Austin Simpson", school:"Quincy", conf:"GLVC", year:"Jr", lvl:"D2", gs_gp:1.0, bb_pct:19.3, k_pct:14.4, obp:0.56, slg:0.801, iso:0.387, babip:0.446 },
+    { name:"Mason Maxwell", school:"Goldey-Beacom", conf:"CACC", year:"So", lvl:"D2", gs_gp:1.0, bb_pct:13.2, k_pct:15.3, obp:0.521, slg:0.839, iso:0.424, babip:0.447 },
+    { name:"Robert Brooks", school:"Columbus St.", conf:"Peach Belt", year:"Jr", lvl:"D2", gs_gp:1.0, bb_pct:12.0, k_pct:10.3, obp:0.524, slg:0.835, iso:0.44, babip:0.365 },
+    { name:"Jake Hjelle", school:"Minn.-Crookston", conf:"NSIC", year:"Jr", lvl:"D2", gs_gp:1.0, bb_pct:11.0, k_pct:20.4, obp:0.482, slg:0.876, iso:0.475, babip:0.425 },
+    { name:"Ryan McCarty", school:"Penn St.-Abington", conf:"United East", year:"Sr", lvl:"D3", gs_gp:1.0, bb_pct:14.8, k_pct:5.3, obp:0.602, slg:1.164, iso:0.635, babip:0.458 },
+    { name:"Andrew Mazzone", school:"Claremont-M-S", conf:"SCIAC", year:"Sr", lvl:"D3", gs_gp:1.0, bb_pct:20.2, k_pct:12.2, obp:0.662, slg:0.979, iso:0.482, babip:0.531 },
+    { name:"Harry Genth", school:"Haverford", conf:"Centennial", year:"Sr", lvl:"D3", gs_gp:1.0, bb_pct:12.8, k_pct:9.2, obp:0.571, slg:1.034, iso:0.607, babip:0.371 },
+    { name:"Adam Zebrowski", school:"St. John Fisher", conf:"Empire 8", year:"Jr", lvl:"D3", gs_gp:1.0, bb_pct:13.8, k_pct:6.9, obp:0.596, slg:0.993, iso:0.493, babip:0.462 },
+    { name:"Jack Thomson", school:"Lewis & Clark", conf:"NWC", year:"Sr", lvl:"D3", gs_gp:1.0, bb_pct:20.7, k_pct:9.8, obp:0.632, slg:0.946, iso:0.496, babip:0.458 },
+    { name:"Jack Thomson", school:"Lewis & Clark", conf:"NWC", year:"Sr", lvl:"D3", gs_gp:1.0, bb_pct:20.5, k_pct:9.4, obp:0.611, slg:0.934, iso:0.553, babip:0.327 },
+    { name:"Bobby Pollock", school:"Farmingdale St.", conf:"Skyline", year:"Sr", lvl:"D3", gs_gp:0.94, bb_pct:16.3, k_pct:13.0, obp:0.504, slg:1.011, iso:0.611, babip:0.366 },
+    { name:"Bret Williams", school:"Penn St. Harrisburg", conf:"United East", year:"Sr", lvl:"D3", gs_gp:1.0, bb_pct:23.2, k_pct:10.3, obp:0.595, slg:0.915, iso:0.465, babip:0.423 },
+    { name:"Adam Cootway", school:"Wis.-Whitewater", conf:"WIAC", year:"Jr", lvl:"D3", gs_gp:1.0, bb_pct:9.6, k_pct:10.7, obp:0.567, slg:0.933, iso:0.456, babip:0.479 },
+    { name:"Nick Serce", school:"Alfred St.", conf:"AMCC", year:"Sr", lvl:"D3", gs_gp:1.0, bb_pct:20.1, k_pct:10.3, obp:0.567, slg:0.927, iso:0.511, babip:0.373 },
+    { name:"Justin Fogel", school:"Penn St.-Abington", conf:"United East", year:"Jr", lvl:"D3", gs_gp:1.0, bb_pct:8.9, k_pct:6.0, obp:0.56, slg:0.931, iso:0.434, babip:0.471 },
+    { name:"Austin Rachiele", school:"MCLA", conf:"MASCAC", year:"Sr", lvl:"D3", gs_gp:0.95, bb_pct:16.1, k_pct:19.0, obp:0.563, slg:0.914, iso:0.46, babip:0.533 },
+    { name:"Sam Angelo", school:"Montclair St.", conf:"NJAC", year:"Sr", lvl:"D3", gs_gp:1.0, bb_pct:22.1, k_pct:15.3, obp:0.584, slg:0.891, iso:0.435, babip:0.5 },
+    { name:"Jake Blinstrub", school:"UMSV", conf:"Skyline", year:"Jr", lvl:"D3", gs_gp:1.0, bb_pct:10.9, k_pct:6.9, obp:0.604, slg:0.839, iso:0.299, babip:0.588 },
+    { name:"Landon Mokris", school:"Greenville", conf:"SLIAC", year:"Sr", lvl:"D3", gs_gp:1.0, bb_pct:16.4, k_pct:5.8, obp:0.545, slg:0.897, iso:0.476, babip:0.359 },
+    { name:"Avery Neaves", school:"Lynchburg", conf:"ODAC", year:"Jr", lvl:"D3", gs_gp:1.0, bb_pct:23.8, k_pct:16.2, obp:0.579, slg:0.856, iso:0.437, babip:0.455 },
+    { name:"Sam Angelo", school:"Montclair St.", conf:"NJAC", year:"Sr", lvl:"D3", gs_gp:1.0, bb_pct:14.2, k_pct:12.7, obp:0.539, slg:0.896, iso:0.46, babip:0.438 },
+    { name:"Kyle Schroedle", school:"Crown (MN)", conf:"UMAC", year:"Sr", lvl:"D3", gs_gp:0.98, bb_pct:10.1, k_pct:16.7, obp:0.495, slg:0.935, iso:0.509, babip:0.422 },
+    { name:"Cole Palmeri", school:"Colby", conf:"NESCAC", year:"Sr", lvl:"D3", gs_gp:1.0, bb_pct:16.3, k_pct:10.2, obp:0.544, slg:0.885, iso:0.46, babip:0.416 },
+    { name:"Dane Jones", school:"LeTourneau", conf:"ASC", year:"Sr", lvl:"D3", gs_gp:1.0, bb_pct:13.9, k_pct:15.4, obp:0.547, slg:0.882, iso:0.474, babip:0.406 },
+    { name:"Cole Tarleton", school:"St. Mary's (MD)", conf:"United East", year:"Sr", lvl:"D3", gs_gp:1.0, bb_pct:20.0, k_pct:17.1, obp:0.586, slg:0.838, iso:0.394, babip:0.528 },
+    { name:"Jacob Charon", school:"Lawrence", conf:"MWC", year:"Sr", lvl:"D3", gs_gp:1.0, bb_pct:16.0, k_pct:17.0, obp:0.572, slg:0.851, iso:0.383, babip:0.537 },
+    { name:"Aaron Whitley", school:"Rochester (NY)", conf:"Liberty League", year:"So", lvl:"D3", gs_gp:0.97, bb_pct:9.2, k_pct:7.2, obp:0.575, slg:0.847, iso:0.373, babip:0.486 },
+    { name:"Nick Marshall", school:"Greensboro", conf:"USA South", year:"So", lvl:"D3", gs_gp:0.79, bb_pct:17.2, k_pct:15.6, obp:0.557, slg:0.862, iso:0.394, babip:0.507 },
+    { name:"Hunter Strong", school:"Spalding", conf:"SLIAC", year:"Sr", lvl:"D3", gs_gp:0.98, bb_pct:12.0, k_pct:11.5, obp:0.567, slg:0.845, iso:0.394, babip:0.459 },
+    { name:"Justin Fogel", school:"Penn St.-Abington", conf:"United East", year:"So", lvl:"D3", gs_gp:1.0, bb_pct:11.8, k_pct:3.6, obp:0.564, slg:0.846, iso:0.363, babip:0.457 },
+    { name:"Joe Becker", school:"Saint John's (MN)", conf:"MIAC", year:"Sr", lvl:"D3", gs_gp:1.0, bb_pct:18.5, k_pct:12.1, obp:0.549, slg:0.859, iso:0.469, babip:0.38 },
+    { name:"Dane Jones", school:"LeTourneau", conf:"ASC", year:"Sr", lvl:"D3", gs_gp:0.97, bb_pct:14.4, k_pct:16.7, obp:0.523, slg:0.883, iso:0.482, babip:0.393 },
+    { name:"Hunter Yaworski", school:"Mitchell", conf:"NECC", year:"Jr", lvl:"D3", gs_gp:0.86, bb_pct:12.0, k_pct:12.0, obp:0.54, slg:0.864, iso:0.407, babip:0.46 },
+    { name:"Nathan Stutz", school:"La Roche", conf:"AMCC", year:"Sr", lvl:"D3", gs_gp:0.86, bb_pct:18.5, k_pct:11.3, obp:0.55, slg:0.852, iso:0.426, babip:0.433 },
+    { name:"Jack Hanson", school:"Gustavus Adolphus", conf:"MIAC", year:"Sr", lvl:"D3", gs_gp:1.0, bb_pct:10.3, k_pct:14.4, obp:0.544, slg:0.856, iso:0.365, babip:0.527 },
+    { name:"Kyle Bouchard", school:"Nichols", conf:"CNE", year:"Sr", lvl:"D3", gs_gp:1.0, bb_pct:13.8, k_pct:5.2, obp:0.5, slg:0.899, iso:0.472, babip:0.333 },
+    { name:"Jacob Charon", school:"Lawrence", conf:"MWC", year:"Sr", lvl:"D3", gs_gp:1.0, bb_pct:13.3, k_pct:15.0, obp:0.503, slg:0.893, iso:0.493, babip:0.375 },
+    { name:"Kyle Schroedle", school:"Crown (MN)", conf:"UMAC", year:"Jr", lvl:"D3", gs_gp:0.97, bb_pct:19.8, k_pct:30.5, obp:0.503, slg:0.89, iso:0.535, babip:0.467 },
+    { name:"Justin Bowers", school:"Chris. Newport", conf:"C2C", year:"Jr", lvl:"D3", gs_gp:0.97, bb_pct:19.5, k_pct:20.1, obp:0.54, slg:0.851, iso:0.488, babip:0.4 },
+    { name:"Caleb Cyr", school:"Johns Hopkins", conf:"Centennial", year:"Sr", lvl:"D3", gs_gp:0.98, bb_pct:18.9, k_pct:14.4, obp:0.489, slg:0.899, iso:0.558, babip:0.267 },
+    { name:"Ben Lea", school:"East Tex. Baptist", conf:"ASC", year:"So", lvl:"D3", gs_gp:1.0, bb_pct:12.9, k_pct:17.6, obp:0.506, slg:0.881, iso:0.472, babip:0.426 },
+    { name:"Ben Watson", school:"Elizabethtown", conf:"Landmark", year:"Sr", lvl:"D3", gs_gp:0.95, bb_pct:11.4, k_pct:6.8, obp:0.573, slg:0.814, iso:0.328, babip:0.5 },
+    { name:"Jack Barry", school:"York (PA)", conf:"MAC Commonwealth", year:"Sr", lvl:"D3", gs_gp:1.0, bb_pct:12.7, k_pct:16.4, obp:0.503, slg:0.882, iso:0.478, babip:0.396 },
+    { name:"Joseph Stagowski", school:"Rockford", conf:"NACC", year:"Sr", lvl:"D3", gs_gp:1.0, bb_pct:17.8, k_pct:16.3, obp:0.53, slg:0.847, iso:0.486, babip:0.38 },
+    { name:"Trevor Mattson", school:"Arcadia", conf:"MAC Freedom", year:"Sr", lvl:"D3", gs_gp:1.0, bb_pct:12.0, k_pct:9.4, obp:0.547, slg:0.83, iso:0.394, babip:0.447 },
+    { name:"Jackson Hornung", school:"Skidmore", conf:"Liberty League", year:"Sr", lvl:"D3", gs_gp:0.97, bb_pct:20.6, k_pct:11.7, obp:0.572, slg:0.803, iso:0.379, babip:0.44 },
+    { name:"Daniel Burnett", school:"Westfield St.", conf:"MASCAC", year:"Sr", lvl:"D3", gs_gp:1.0, bb_pct:11.5, k_pct:7.5, obp:0.517, slg:0.856, iso:0.446, babip:0.377 },
+    { name:"Justin Sedin", school:"Wis.-Stout", conf:"WIAC", year:"Jr", lvl:"D3", gs_gp:0.97, bb_pct:16.3, k_pct:9.6, obp:0.563, slg:0.81, iso:0.371, babip:0.452 },
+    { name:"Liam Daly", school:"Purchase", conf:"Skyline", year:"Jr", lvl:"D3", gs_gp:0.97, bb_pct:10.6, k_pct:6.3, obp:0.57, slg:0.803, iso:0.308, babip:0.495 },
+    { name:"James Domer", school:"Pitt.-Greensburg", conf:"AMCC", year:"Jr", lvl:"D3", gs_gp:1.0, bb_pct:12.0, k_pct:3.2, obp:0.557, slg:0.815, iso:0.319, babip:0.476 },
+    { name:"Trent Youngblood", school:"Transylvania", conf:"HCAC", year:"Sr", lvl:"D3", gs_gp:1.0, bb_pct:23.5, k_pct:7.1, obp:0.624, slg:0.747, iso:0.306, babip:0.455 },
+    { name:"Avery Carnicom", school:"Alma", conf:"MIAA", year:"Sr", lvl:"D3", gs_gp:1.0, bb_pct:15.9, k_pct:12.8, obp:0.571, slg:0.799, iso:0.377, babip:0.438 },
+    { name:"Freddy Forgione", school:"SUNY Maritime", conf:"Skyline", year:"Sr", lvl:"D3", gs_gp:1.0, bb_pct:13.0, k_pct:5.2, obp:0.49, slg:0.879, iso:0.497, babip:0.307 },
+    { name:"Matthew Cooper", school:"Johns Hopkins", conf:"Centennial", year:"Sr", lvl:"D3", gs_gp:1.0, bb_pct:12.9, k_pct:14.5, obp:0.506, slg:0.863, iso:0.459, babip:0.395 },
+    { name:"Jabe Boroff", school:"Enterprise State", conf:"NJCAA", year:"So", lvl:"JUCO", gs_gp:1.0, bb_pct:28.5, k_pct:14.5, obp:0.645, slg:1.016, iso:0.564, babip:0.179 },
+    { name:"Caden Powell", school:"Seminole-OK Trojans", conf:"NJCAA", year:"So", lvl:"JUCO", gs_gp:1.0, bb_pct:11.5, k_pct:11.1, obp:0.561, slg:1.088, iso:0.586, babip:0.481 },
+    { name:"Anthony Marcano", school:"Northern Essex CC", conf:"NJCAA", year:"So", lvl:"JUCO", gs_gp:1.0, bb_pct:15.5, k_pct:14.9, obp:0.637, slg:1.0, iso:0.518, babip:0.538 },
+    { name:"Hazel Martinez", school:"Cayuga County", conf:"NJCAA", year:"Fr", lvl:"JUCO", gs_gp:1.0, bb_pct:12.8, k_pct:6.1, obp:0.601, slg:1.0, iso:0.457, babip:0.0 },
+    { name:"Tyler Myatt", school:"Walters State Senators", conf:"NJCAA", year:"Rs-Fr", lvl:"JUCO", gs_gp:1.0, bb_pct:16.7, k_pct:17.4, obp:0.583, slg:1.014, iso:0.53, babip:0.207 },
+    { name:"Dawson Parry", school:"Miles CC Pioneers", conf:"NJCAA", year:"So", lvl:"JUCO", gs_gp:1.0, bb_pct:13.1, k_pct:7.0, obp:0.586, slg:1.0, iso:0.505, babip:0.465 },
+    { name:"Brent Iredale", school:"New Mexico JC", conf:"NJCAA", year:"So", lvl:"JUCO", gs_gp:1.0, bb_pct:18.4, k_pct:12.6, obp:0.576, slg:1.0, iso:0.559, babip:0.433 },
+    { name:"Rocko Brzezniak", school:"Brookdale CC", conf:"NJCAA", year:"So", lvl:"JUCO", gs_gp:1.0, bb_pct:11.3, k_pct:6.3, obp:0.636, slg:0.925, iso:0.357, babip:0.587 },
+    { name:"Payton Mansfield", school:"John Wood CC", conf:"NJCAA", year:"Fr", lvl:"JUCO", gs_gp:1.0, bb_pct:15.8, k_pct:17.6, obp:0.559, slg:0.994, iso:0.561, babip:0.463 },
+    { name:"Mason Johnson", school:"Terra State Titans", conf:"NJCAA", year:"So", lvl:"JUCO", gs_gp:1.0, bb_pct:18.3, k_pct:11.9, obp:0.584, slg:0.963, iso:0.469, babip:0.508 },
+    { name:"Brady Cerkownyk", school:"Connors State", conf:"NJCAA", year:"Fr", lvl:"JUCO", gs_gp:1.0, bb_pct:12.7, k_pct:7.3, obp:0.555, slg:0.985, iso:0.515, babip:0.428 },
+    { name:"Sam Antonacci", school:"Heartland CC Hawks", conf:"NJCAA", year:"So", lvl:"JUCO", gs_gp:1.0, bb_pct:17.8, k_pct:8.2, obp:0.618, slg:0.903, iso:0.388, babip:0.535 },
+    { name:"Michael Hallquist", school:"Bismarck State", conf:"NJCAA", year:"Fr", lvl:"JUCO", gs_gp:1.0, bb_pct:10.4, k_pct:15.9, obp:0.571, slg:0.946, iso:0.484, babip:0.0 },
+    { name:"Brady Krzciok", school:"Macomb CC Monarchs", conf:"NJCAA", year:"So", lvl:"JUCO", gs_gp:1.0, bb_pct:21.6, k_pct:10.5, obp:0.617, slg:0.897, iso:0.401, babip:0.505 },
+    { name:"John Michael", school:"Rainy River CC", conf:"NJCAA", year:"So", lvl:"JUCO", gs_gp:1.0, bb_pct:16.4, k_pct:11.7, obp:0.598, slg:0.912, iso:0.412, babip:0.0 },
+    { name:"Kyle Koehler", school:"Cuyahoga CC", conf:"NJCAA", year:"So", lvl:"JUCO", gs_gp:1.0, bb_pct:11.2, k_pct:13.5, obp:0.565, slg:0.945, iso:0.448, babip:0.523 },
+    { name:"Tyler Bishop", school:"Southeast NE Storm", conf:"NJCAA", year:"So", lvl:"JUCO", gs_gp:1.0, bb_pct:12.5, k_pct:11.7, obp:0.532, slg:0.975, iso:0.534, babip:0.424 },
+    { name:"Jake Ticer", school:"Colby CC Trojans", conf:"NJCAA", year:"So", lvl:"JUCO", gs_gp:1.0, bb_pct:14.9, k_pct:20.0, obp:0.554, slg:0.952, iso:0.571, babip:0.377 },
+    { name:"Cody Turner", school:"Antelope Valley", conf:"NJCAA", year:"Fr", lvl:"JUCO", gs_gp:1.0, bb_pct:14.9, k_pct:9.1, obp:0.566, slg:0.932, iso:0.442, babip:0.512 },
+    { name:"Marvin Hill", school:"Herkimer Generals", conf:"NJCAA", year:"Fr", lvl:"JUCO", gs_gp:1.0, bb_pct:16.5, k_pct:10.1, obp:0.544, slg:0.951, iso:0.5, babip:0.205 },
+    { name:"Domonic Prevesk", school:"Bryant-Stratton OH", conf:"NJCAA", year:"So", lvl:"JUCO", gs_gp:1.0, bb_pct:10.8, k_pct:4.0, obp:0.588, slg:0.904, iso:0.392, babip:0.0 },
+    { name:"Christian E-S", school:"Yavapai Roughriders", conf:"NJCAA", year:"So", lvl:"JUCO", gs_gp:1.0, bb_pct:11.7, k_pct:13.6, obp:0.515, slg:0.977, iso:0.547, babip:0.426 },
+    { name:"Bobby Atkinson", school:"Heartland CC Hawks", conf:"NJCAA", year:"Fr", lvl:"JUCO", gs_gp:1.0, bb_pct:14.8, k_pct:11.3, obp:0.574, slg:0.917, iso:0.458, babip:0.0 },
+    { name:"Dylan Jasso", school:"New Mexico JC", conf:"NJCAA", year:"Fr", lvl:"JUCO", gs_gp:1.0, bb_pct:17.1, k_pct:12.4, obp:0.575, slg:0.915, iso:0.462, babip:0.461 },
+    { name:"Tyner Hughes", school:"Dyersburg State", conf:"NJCAA", year:"So", lvl:"JUCO", gs_gp:1.0, bb_pct:11.5, k_pct:8.7, obp:0.558, slg:0.929, iso:0.477, babip:0.448 },
+    { name:"Coleman Parry", school:"Miles CC Pioneers", conf:"NJCAA", year:"Fr", lvl:"JUCO", gs_gp:1.0, bb_pct:20.6, k_pct:12.2, obp:0.583, slg:0.902, iso:0.466, babip:0.436 },
+    { name:"Matt Keating", school:"Southeast NE Storm", conf:"NJCAA", year:"So", lvl:"JUCO", gs_gp:1.0, bb_pct:15.9, k_pct:26.7, obp:0.534, slg:0.949, iso:0.545, babip:0.507 },
+    { name:"Chase Moseley", school:"Kirkwood CC Eagles", conf:"NJCAA", year:"So", lvl:"JUCO", gs_gp:1.0, bb_pct:15.7, k_pct:14.9, obp:0.577, slg:0.903, iso:0.439, babip:0.0 },
+    { name:"Elliott Peterson", school:"Southeast NE Storm", conf:"NJCAA", year:"So", lvl:"JUCO", gs_gp:1.0, bb_pct:14.1, k_pct:14.1, obp:0.585, slg:0.894, iso:0.377, babip:0.575 },
+    { name:"Nick Lovarco", school:"Brookdale CC", conf:"NJCAA", year:"So", lvl:"JUCO", gs_gp:1.0, bb_pct:10.3, k_pct:12.0, obp:0.537, slg:0.941, iso:0.468, babip:0.494 },
+    { name:"Kyle Leapaldt", school:"Bismarck State", conf:"NJCAA", year:"Fr", lvl:"JUCO", gs_gp:1.0, bb_pct:6.5, k_pct:13.6, obp:0.536, slg:0.94, iso:0.453, babip:0.0 },
+    { name:"Ben Higdon", school:"John A Logan", conf:"NJCAA", year:"So", lvl:"JUCO", gs_gp:1.0, bb_pct:14.7, k_pct:19.7, obp:0.552, slg:0.919, iso:0.46, babip:0.536 },
+    { name:"Ryan Lee", school:"NW Mississippi", conf:"NJCAA", year:"So", lvl:"JUCO", gs_gp:1.0, bb_pct:19.1, k_pct:15.3, obp:0.568, slg:0.902, iso:0.5, babip:0.0 },
+    { name:"Aaron Graeber", school:"RCSJ Gloucester", conf:"NJCAA", year:"So", lvl:"JUCO", gs_gp:1.0, bb_pct:13.7, k_pct:9.0, obp:0.566, slg:0.897, iso:0.397, babip:0.503 },
+    { name:"Nick Toms", school:"Salem NJ Mighty Oaks", conf:"NJCAA", year:"So", lvl:"JUCO", gs_gp:1.0, bb_pct:18.2, k_pct:9.1, obp:0.562, slg:0.901, iso:0.43, babip:0.475 },
+    { name:"Ryan Martin", school:"Georgia Highlands", conf:"NJCAA", year:"So", lvl:"JUCO", gs_gp:1.0, bb_pct:14.9, k_pct:11.1, obp:0.548, slg:0.914, iso:0.48, babip:0.403 },
+    { name:"Jordy Oriach", school:"Frank Phillips", conf:"NJCAA", year:"So", lvl:"JUCO", gs_gp:1.0, bb_pct:17.5, k_pct:8.8, obp:0.557, slg:0.903, iso:0.471, babip:0.417 },
+    { name:"Robert Nichols", school:"Henry Ford Hawks", conf:"NJCAA", year:"So", lvl:"JUCO", gs_gp:1.0, bb_pct:23.6, k_pct:4.9, obp:0.602, slg:0.857, iso:0.395, babip:0.456 },
+    { name:"Diego Cardenas", school:"El Paso CC Tejanos", conf:"NJCAA", year:"So", lvl:"JUCO", gs_gp:1.0, bb_pct:23.8, k_pct:14.5, obp:0.542, slg:0.914, iso:0.53, babip:0.356 },
+    { name:"Jack Bakus", school:"Lansing CC Stars", conf:"NJCAA", year:"Fr", lvl:"JUCO", gs_gp:1.0, bb_pct:18.8, k_pct:10.8, obp:0.575, slg:0.881, iso:0.419, babip:0.478 },
+    { name:"Gunnar Wicklund", school:"Central Lakes Raiders", conf:"NJCAA", year:"So", lvl:"JUCO", gs_gp:1.0, bb_pct:5.0, k_pct:9.2, obp:0.538, slg:0.917, iso:0.398, babip:0.511 },
+    { name:"Austin Haley", school:"Murray St CC Aggies", conf:"NJCAA", year:"So", lvl:"JUCO", gs_gp:1.0, bb_pct:15.9, k_pct:8.4, obp:0.594, slg:0.857, iso:0.354, babip:0.513 },
+    { name:"Matt Goetzmann", school:"Southeast NE Storm", conf:"NJCAA", year:"Fr", lvl:"JUCO", gs_gp:1.0, bb_pct:10.6, k_pct:16.9, obp:0.559, slg:0.891, iso:0.423, babip:0.532 },
+    { name:"Noah Rabon", school:"USC-Lancaster", conf:"NJCAA", year:"So", lvl:"JUCO", gs_gp:1.0, bb_pct:13.7, k_pct:4.9, obp:0.549, slg:0.901, iso:0.469, babip:0.379 },
+    { name:"Chris Ruggiero", school:"Central Lakes Raiders", conf:"NJCAA", year:"So", lvl:"JUCO", gs_gp:1.0, bb_pct:14.2, k_pct:10.8, obp:0.542, slg:0.888, iso:0.411, babip:0.485 }
+];
+
+let levelBaselines = {
+    D2:   { bb_pct:0.103, k_pct:0.200, obp:0.371, slg:0.368, iso:0.095, babip:0.328, confAvg:0.330 },
+    D3:   { bb_pct:0.097, k_pct:0.189, obp:0.367, slg:0.344, iso:0.070, babip:0.328, confAvg:0.315 },
+    JUCO: { bb_pct:0.100, k_pct:0.195, obp:0.369, slg:0.355, iso:0.080, babip:0.328, confAvg:0.325 }
+};
+const D1_TARGETS = { woba_baseline:0.320, babip_mean:0.300 };
+const inputs = ['level','gs_gp','bb_pct','k_pct','obp','slg','iso','babip'];
+let evalCount=0, scoutLogData=[], activeLookupFilter='ALL';
+
+const fmtPct = v => parseFloat(v).toFixed(1)+"%";
+const fmtDec = v => { let s=parseFloat(v).toFixed(3); return s.startsWith('0')?s.substring(1):s; };
+
+// ── Lookup table ──
+function renderLookupTable(){ filterLookupTable(); }
+
+function setLookupFilter(lvl, btn){
+    activeLookupFilter = lvl;
+    document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    filterLookupTable();
+}
+
+function filterLookupTable(){
+    const q = (document.getElementById('lookup_search').value||'').toLowerCase();
+    const tbody = document.getElementById('lookup_table_body');
+    tbody.innerHTML = '';
+    let count = 0;
+    PLAYER_DB.forEach((p,i)=>{
+        if(activeLookupFilter !== 'ALL' && p.lvl !== activeLookupFilter) return;
+        if(q && !p.name.toLowerCase().includes(q) && !p.school.toLowerCase().includes(q) && !p.conf.toLowerCase().includes(q)) return;
+        count++;
+        const tr = document.createElement('tr');
+        tr.className = 'lookup-row';
+        tr.dataset.idx = i;
+        tr.innerHTML = `
+            <td>${p.name}</td>
+            <td class="stat-cell">${p.school}</td>
+            <td class="stat-cell" style="color:#f48fb1;">${p.conf}</td>
+            <td><span class="yr-badge ps-pill">${p.year}</span></td>
+            <td><span class="lvl-badge-${p.lvl} ps-pill">${p.lvl}</span></td>
+            <td class="stat-cell">${p.bb_pct.toFixed(1)}%</td>
+            <td class="stat-cell">${p.k_pct.toFixed(1)}%</td>
+            <td class="stat-cell">${fmtDec(p.obp)}</td>
+            <td class="stat-cell">${fmtDec(p.slg)}</td>
+            <td class="stat-cell">${fmtDec(p.iso)}</td>
+            <td class="stat-cell">${fmtDec(p.babip)}</td>
+            <td><button class="btn btn-xs btn-outline-info py-0 px-2" style="font-size:0.7rem;" onclick="loadFromLookup(${i})">Load</button></td>
+        `;
+        tr.addEventListener('click', ()=>loadFromLookup(i));
+        tbody.appendChild(tr);
+    });
+    document.getElementById('lookup_count').innerText = `${count} player${count!==1?'s':''}`;
+}
+
+function loadFromLookup(idx){
+    const p = PLAYER_DB[idx];
+    document.getElementById('player_name').value   = p.name;
+    document.getElementById('player_school').value = p.school;
+    document.getElementById('player_conf').value   = p.conf;
+    document.getElementById('player_year').value   = p.year;
+    document.getElementById('level').value         = p.lvl;
+    document.getElementById('gs_gp').value         = p.gs_gp;
+    document.getElementById('bb_pct').value        = p.bb_pct;
+    document.getElementById('k_pct').value         = p.k_pct;
+    document.getElementById('obp').value           = p.obp;
+    document.getElementById('slg').value           = p.slg;
+    document.getElementById('iso').value           = p.iso;
+    document.getElementById('babip').value         = p.babip;
+    
+    document.querySelectorAll('.lookup-row').forEach(r=>r.classList.remove('selected-row'));
+    const rows = document.querySelectorAll('.lookup-row');
+    rows.forEach(r=>{ if(parseInt(r.dataset.idx)===idx) r.classList.add('selected-row'); });
+    calculateTransferData();
+    
+    setTimeout(()=>{ bootstrap.Modal.getInstance(document.getElementById('lookupModal'))?.hide(); }, 350);
+}
+
+// ── Player identity strip ──
+function updateStrip(){
+    const name   = document.getElementById('player_name').value.trim();
+    const school = document.getElementById('player_school').value.trim();
+    const conf   = document.getElementById('player_conf').value.trim();
+    const year   = document.getElementById('player_year').value;
+    const lvl    = document.getElementById('level').value;
+    const strip  = document.getElementById('player_strip');
+    if(!name && !school){
+        strip.innerHTML = '<span class="ps-empty">No player loaded — adjust sliders or use 🔍 Lookup</span>';
+        return;
+    }
+    strip.innerHTML = `
+        ${name ? `<span class="ps-name">${name}</span>` : ''}
+        ${school ? `<span class="ps-school">📍 ${school}</span>` : ''}
+        ${year  ? `<span class="ps-pill ps-year">${year}</span>` : ''}
+        ${conf  ? `<span class="ps-pill ps-conf">🏆 ${conf}</span>` : ''}
+        <span class="ps-pill ps-lvl-${lvl}">${lvl}</span>
+    `;
+}
+
+// ── Readiness Score ──
+function calcReadiness(xwoba, bb, k, gs, babip){
+    let prod  = Math.max(0,Math.min(100,((xwoba-0.200)/(0.500-0.200))*100));
+    let bkR   = k>0?bb/k:1.0;
+    let disc  = Math.max(0,Math.min(100,(bkR/0.55)*100));
+    let dur   = gs*100;
+    let excess= Math.max(0,babip-D1_TARGETS.babip_mean);
+    let sust  = Math.max(0,Math.min(100,100-(excess/0.200)*100));
+    let score = Math.round(prod*0.50+disc*0.25+dur*0.10+sust*0.15);
+    return { score:Math.max(0,Math.min(100,score)), prod:Math.round(prod), disc:Math.round(disc), dur:Math.round(dur), sust:Math.round(sust) };
+}
+function gradeFrom(s){
+    if(s>=90) return{g:'A+',c:'#0dcaf0',t:'#000'};
+    if(s>=80) return{g:'A', c:'#20c997',t:'#000'};
+    if(s>=70) return{g:'B+',c:'#198754',t:'#fff'};
+    if(s>=60) return{g:'B', c:'#5cb85c',t:'#000'};
+    if(s>=50) return{g:'C+',c:'#ffc107',t:'#000'};
+    if(s>=40) return{g:'C', c:'#fd7e14',t:'#000'};
+    if(s>=30) return{g:'D', c:'#dc3545',t:'#fff'};
+    return          {g:'F', c:'#6c757d',t:'#fff'};
+}
+function readinessDesc(s,bb,k,babip){
+    if(s>=85) return "Elite profile — projects as an immediate impact bat at D1.";
+    if(s>=70) return "Strong transfer candidate with above-average plate skills.";
+    if(s>=55) return "Solid contributor — some risk factors present but D1-viable.";
+    if(s>=40){
+        if(k>0.28) return "High K% is the primary drag — needs to make more contact at D1.";
+        if(babip>0.390) return "Production appears BABIP-inflated; regression risk is significant.";
+        return "Fringe D1 profile — limited upside, depth/reserve role ceiling.";
+    }
+    if(s>=25) return "Significant concerns — multiple flags suggest D1 struggles likely.";
+    return "Do Not Sign — projected metrics fall below D1 replacement level.";
+}
+function updateReadinessUI(xwoba, bb, k, gs, babip){
+    const rs = calcReadiness(xwoba,bb,k,gs,babip);
+    const {g,c,t} = gradeFrom(rs.score);
+    document.getElementById('rs_number').innerText=rs.score;
+    document.getElementById('rs_number').style.color=c;
+    const ge=document.getElementById('rs_grade');
+    ge.innerText=g; ge.style.backgroundColor=c; ge.style.color=t;
+    document.getElementById('rs_bar_prod').style.width=rs.prod+'%';
+    document.getElementById('rs_bar_disc').style.width=rs.disc+'%';
+    document.getElementById('rs_bar_dur').style.width=rs.dur+'%';
+    document.getElementById('rs_bar_sust').style.width=rs.sust+'%';
+    document.getElementById('rs_val_prod').innerText=rs.prod;
+    document.getElementById('rs_val_disc').innerText=rs.disc;
+    document.getElementById('rs_val_dur').innerText=rs.dur;
+    document.getElementById('rs_val_sust').innerText=rs.sust;
+    document.getElementById('rs_desc').innerText=readinessDesc(rs.score,bb,k,babip);
+    return rs.score;
+}
+
+// ── League Context ──
+function getLeagueContext(conf, lvl) {
+    if (!conf) conf = "Average";
+    let confLower = conf.toLowerCase();
+    
+    if(lvl === 'D2') {
+        if(confLower.includes('rmac') || confLower.includes('sunshine')) return { diff: 0.05, desc: "Elite D2 Competition (Hitter Friendly)", c: "#0dcaf0" };
+        if(confLower.includes('gulf') || confLower.includes('lone star') || confLower.includes('ssc')) return { diff: 0.04, desc: "High D2 Competition", c: "#20c997" };
+        return { diff: 0.02, desc: "Average D2 Competition", c: "#ffc107" };
+    }
+    else if(lvl === 'D3') {
+        if(confLower.includes('wiac') || confLower.includes('nwc') || confLower.includes('miac')) return { diff: 0.08, desc: "Elite D3 Competition", c: "#0dcaf0" };
+        if(confLower.includes('uuaa') || confLower.includes('nescac') || confLower.includes('liberty')) return { diff: 0.07, desc: "High D3 Competition", c: "#20c997" };
+        return { diff: 0.05, desc: "Average D3 Competition", c: "#ffc107" };
+    }
+    else { 
+        if(confLower.includes('njcaa d1') || confLower.includes('jayhawk')) return { diff: 0.04, desc: "Elite JUCO Competition", c: "#0dcaf0" };
+        if(confLower.includes('florida') || confLower.includes('texas')) return { diff: 0.03, desc: "High JUCO Competition", c: "#20c997" };
+        return { diff: 0.02, desc: "Average JUCO/NJCAA Competition", c: "#ffc107" };
+    }
+}
+
+// ── Main Calculation ──
+function calculateTransferData(){
+    const level  = document.getElementById('level').value;
+    const gs_gp  = parseFloat(document.getElementById('gs_gp').value);
+    const bb_pct = parseFloat(document.getElementById('bb_pct').value)/100;
+    const k_pct  = parseFloat(document.getElementById('k_pct').value)/100;
+    const obp    = parseFloat(document.getElementById('obp').value);
+    const slg    = parseFloat(document.getElementById('slg').value);
+    const iso    = parseFloat(document.getElementById('iso').value);
+    const babip  = parseFloat(document.getElementById('babip').value);
+    const conf   = document.getElementById('player_conf').value;
+
+    document.getElementById('gs_gp_val').innerText  = gs_gp.toFixed(2);
+    document.getElementById('bb_pct_val').innerText = fmtPct(bb_pct*100);
+    document.getElementById('k_pct_val').innerText  = fmtPct(k_pct*100);
+    document.getElementById('obp_val').innerText    = fmtDec(obp);
+    document.getElementById('slg_val').innerText    = fmtDec(slg);
+    document.getElementById('iso_val').innerText    = fmtDec(iso);
+    document.getElementById('babip_val').innerText  = fmtDec(babip);
+
+    updateStrip();
+
+    const base = levelBaselines[level];
+    const base_woba = (obp*0.45)+(slg*0.55);
+    
+    let context = getLeagueContext(conf, level);
+    document.getElementById('league_context_text').innerText = `${context.desc} (${conf || level})`;
+    document.getElementById('league_context_text').style.color = context.c;
+
+    const raw_lw = (base.obp*0.45)+(base.slg*0.55);
+    let level_tax = raw_lw > 0 ? (raw_lw - D1_TARGETS.woba_baseline) * 0.5 : 0;
+    level_tax += context.diff; 
+
+    let conf_multiplier = (1.0 - level_tax).toFixed(2);
+    document.getElementById('comp_mult').innerText = conf_multiplier + "x";
+    
+    if(level==='D3'&&level_tax<0.05) level_tax=0.070;
+    if(level==='D2'&&level_tax<0.02) level_tax=0.040;
+
+    const k_mult  = 1+(D1_TARGETS.woba_baseline/raw_lw*0.15);
+    const bb_mult = 1-(raw_lw/D1_TARGETS.woba_baseline*0.10);
+
+    let proj = rfEngine.predict(gs_gp,bb_pct,k_pct,obp,slg,iso,babip,base_woba-level_tax);
+    proj = Math.max(0.100,Math.min(0.600,proj));
+
+    const proj_k  = k_pct*k_mult*100;
+    const proj_bb = bb_pct*bb_mult*100;
+
+    let tier,color,textColor="#fff";
+    if(proj<0.280){tier="Depth / Do Not Sign";color="#dc3545";}
+    else if(proj<=0.330){tier="Bench Bat";color="#ffc107";textColor="#000";}
+    else if(proj<=0.380){tier="Solid Starter";color="#198754";}
+    else{tier="Impact Transfer";color="#0dcaf0";textColor="#000";}
+
+    const xs=proj.toFixed(3);
+    document.getElementById('out_xwoba').innerText=xs.startsWith('0')?xs.substring(1):xs;
+    document.getElementById('out_xwoba').style.color=color;
+    const tb=document.getElementById('out_tier');
+    tb.innerText=tier; tb.style.backgroundColor=color; tb.style.color=textColor;
+
+    document.getElementById('out_k').innerText=proj_k.toFixed(1)+"%";
+    const kd=proj_k-(k_pct*100);
+    document.getElementById('k_delta').innerText=(kd>0?"+":"")+kd.toFixed(1)+"% vs Current";
+    document.getElementById('out_bb').innerText=proj_bb.toFixed(1)+"%";
+    const bd=proj_bb-(bb_pct*100);
+    document.getElementById('bb_delta').innerText=(bd>0?"+":"")+bd.toFixed(1)+"% vs Current";
+
+    const risk  = (k_pct*100*1.5)+((1-gs_gp)*30)+(babip>0.350?15:0)+(Math.abs(level_tax)*100);
+    const power = (obp*100)+(slg*100)+(iso*150)+(bb_pct*100);
+    const total = risk+power;
+    const rp    = total===0?50:Math.round((risk/total)*100);
+    document.getElementById('risk_bar').style.width=rp+"%";
+    document.getElementById('power_bar').style.width=(100-rp)+"%";
+
+    const readiness = updateReadinessUI(proj,bb_pct,k_pct,gs_gp,babip);
+
+    return{
+        name:document.getElementById('player_name').value.trim()||"Unknown",
+        school:document.getElementById('player_school').value.trim(),
+        conf:conf,
+        year:document.getElementById('player_year').value,
+        lvl:level, gs:gs_gp.toFixed(2),
+        bb:(bb_pct*100).toFixed(1), k:(k_pct*100).toFixed(1),
+        obp:obp.toFixed(3), slg:slg.toFixed(3), iso:iso.toFixed(3), babip:babip.toFixed(3),
+        xwoba:xs, proj_k:proj_k.toFixed(1), proj_bb:proj_bb.toFixed(1),
+        tr:tier, col:color, txtCol:textColor, readiness
+    };
+}
+
+// ── CSV Import ──
+document.getElementById('csv_import_file').addEventListener('change',function(e){
+    const file=e.target.files[0]; if(!file)return;
+    const tgt=document.getElementById('import_level_target').value;
+    const reader=new FileReader();
+    reader.onload=function(ev){
+        try{
+            const lines=ev.target.result.split('\n');
+            if(lines.length<2) throw new Error("File empty.");
+            const hdrs=lines[0].toLowerCase().replace(/\r/g,'').split(',');
+            const idx={
+                bb_pct:hdrs.findIndex(h=>h.includes('walk_pct')||h.includes('bb%')),
+                k_pct:hdrs.findIndex(h=>h.includes('strikeout_pct')||h.includes('k%')),
+                obp:hdrs.findIndex(h=>h.includes('on_base_pct')||h.includes('obp')),
+                slg:hdrs.findIndex(h=>h.includes('slugging_pct')||h.includes('slg')),
+                iso:hdrs.findIndex(h=>h.includes('isolated_power')||h.includes('iso')),
+                babip:hdrs.findIndex(h=>h.includes('babip'))
+            };
+            for(let k in idx) if(idx[k]===-1) throw new Error(`Missing column: ${k}`);
+            const cols={bb_pct:[],k_pct:[],obp:[],slg:[],iso:[],babip:[]};
+            for(let i=1;i<lines.length;i++){
+                const c=lines[i].replace(/\r/g,'').split(',');
+                if(c.length<hdrs.length) continue;
+                for(let k in idx){ const v=parseFloat(c[idx[k]]); if(!isNaN(v)) cols[k].push(v); }
+            }
+            const med=a=>{if(!a.length)return 0;a.sort((x,y)=>x-y);const h=Math.floor(a.length/2);return a.length%2?a[h]:(a[h-1]+a[h])/2;};
+            levelBaselines[tgt]={bb_pct:med(cols.bb_pct),k_pct:med(cols.k_pct),obp:med(cols.obp),slg:med(cols.slg),iso:med(cols.iso),babip:med(cols.babip), confAvg: med(cols.obp)*0.45 + med(cols.slg)*0.55};
+            calculateTransferData();
+            const s=document.getElementById('import_status');
+            s.innerHTML=`✅ Mapped <b>${cols.bb_pct.length}</b> players to ${tgt} baselines.`;
+            s.classList.remove('d-none');
+        }catch(err){
+            const s=document.getElementById('import_status');
+            s.innerHTML=`❌ ${err.message}`;
+            s.classList.remove('d-none');
+            s.classList.replace('text-success','text-danger');
+        }
+    };
+    reader.readAsText(file);
+    e.target.value="";
+});
+
+// ── Logging ──
+inputs.forEach(id=>document.getElementById(id).addEventListener('input',calculateTransferData));
+['player_name','player_school','player_conf','player_year'].forEach(id=>document.getElementById(id).addEventListener('input',()=>{updateStrip(); calculateTransferData();}));
+
+function logCurrentScout(){
+    const res=calculateTransferData();
+    scoutLogData.push(res);
+    evalCount++;
+    const logEl=document.getElementById('eval_log');
+    if(evalCount===1) logEl.innerHTML='';
+    const entry=document.createElement('div');
+    entry.className="log-entry";
+    const xd=res.xwoba.startsWith('0')?res.xwoba.substring(1):res.xwoba;
+    const schoolLine = res.school ? `<span class="text-muted" style="font-size:0.7rem;"> · ${res.school}</span>` : '';
+    const confLine   = res.conf ? `<span class="badge" style="background:#4a148c;color:#f48fb1;font-size:0.65rem;">🏆 ${res.conf}</span>` : '';
+    const yearLine   = res.year   ? `<span class="badge" style="background:#1e3a5f;color:#90caf9;font-size:0.65rem;">${res.year}</span>` : '';
+    entry.innerHTML=`
+        <div class="d-flex justify-content-between align-items-start">
+            <div>
+                <span class="text-secondary fw-bold">[#${evalCount}]</span>
+                <strong class="text-white ms-1">${res.name}</strong>
+                ${yearLine}
+                <span class="badge lvl-badge-${res.lvl} ms-1">${res.lvl}</span>
+                ${confLine}
+                ${schoolLine}
+            </div>
+            <div class="d-flex align-items-center gap-1 ms-2 flex-shrink-0">
+                <span class="badge" style="background:${res.col};color:${res.txtCol};font-size:0.65rem;">${res.tr}</span>
+                <span class="font-monospace text-info fw-bold" style="font-size:0.75rem;">${xd}</span>
+                <span class="badge bg-secondary" style="font-size:0.65rem;">RS:${res.readiness}</span>
+            </div>
+        </div>`;
+    logEl.prepend(entry);
+}
+
+function clearLog(){
+    evalCount=0; scoutLogData=[];
+    document.getElementById('eval_log').innerHTML='<div class="text-muted text-center mt-4" style="font-size:0.78rem;">No players logged.</div>';
+}
+
+function exportLogCSV(){
+    if(!scoutLogData.length){alert("Log is empty.");return;}
+    let csv="data:text/csv;charset=utf-8,Player,School,Conf,Year,Level,GS/GP,BB%,K%,OBP,SLG,ISO,BABIP,xwOBA,Proj K%,Proj BB%,Readiness,Tier\n";
+    scoutLogData.forEach(r=>{
+        csv+=`"${r.name}","${r.school}","${r.conf}","${r.year}","${r.lvl}",${r.gs},${r.bb},${r.k},${r.obp},${r.slg},${r.iso},${r.babip},${r.xwoba},${r.proj_k},${r.proj_bb},${r.readiness},"${r.tr}"\n`;
+    });
+    const a=document.createElement('a');
+    a.href=encodeURI(csv);
+    a.download=`D1_Evaluations_${new Date().toISOString().slice(0,10)}.csv`;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+}
+
+function exportBaselinesJSON(){
+    const a=document.createElement('a');
+    a.href="data:text/json;charset=utf-8,"+encodeURIComponent(JSON.stringify(levelBaselines,null,4));
+    a.download="Transfer_Engine_Baselines.json";
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+}
+
+window.onload = calculateTransferData;
+</script>
+</body>
+</html>
